@@ -1,4 +1,3 @@
-
 import React from 'react';
 
 interface FeedbackProps {
@@ -8,9 +7,10 @@ interface FeedbackProps {
     correctAnswer: string;
     exampleSentence: string;
     arabicDefinition: string;
+    alternativeTranslations?: string[];
 }
 
-const Feedback: React.FC<FeedbackProps> = ({ feedbackMessage, isCorrect, isRevealed, correctAnswer, exampleSentence, arabicDefinition }) => {
+const Feedback: React.FC<FeedbackProps> = ({ feedbackMessage, isCorrect, isRevealed, correctAnswer, exampleSentence, arabicDefinition, alternativeTranslations }) => {
     if (isCorrect === null && !isRevealed) {
         return null;
     }
@@ -31,8 +31,23 @@ const Feedback: React.FC<FeedbackProps> = ({ feedbackMessage, isCorrect, isRevea
         <div className={`${baseClasses} ${getFeedbackClasses()}`}>
             <p className="font-bold text-lg mb-2">{feedbackMessage}</p>
             {(isCorrect === false || isRevealed) && (
-                <div className="mt-2 space-y-2 text-right pr-4">
-                    <p><span className="font-semibold">الترجمة الصحيحة:</span> <span className="font-bold">{correctAnswer}</span></p>
+                <div className="mt-2 space-y-3 text-right pr-4">
+                     <div>
+                        <p><span className="font-semibold">الترجمة الصحيحة:</span> <span className="font-bold">{correctAnswer}</span></p>
+                        <p className="text-sm text-slate-600 dark:text-slate-400">تأكد من الهجاء وعلامات التشكيل إن وجدت.</p>
+                    </div>
+
+                    {alternativeTranslations && alternativeTranslations.length > 0 && (
+                         <div>
+                            <p className="font-semibold">ترجمات أخرى مقبولة:</p>
+                            <ul className="list-disc list-inside">
+                                {alternativeTranslations.map((alt, index) => (
+                                    <li key={index} className="font-medium">{alt}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+
                     <p><span className="font-semibold">الشرح:</span> {arabicDefinition}</p>
                 </div>
             )}

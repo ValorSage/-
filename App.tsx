@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useCallback } from 'react';
 import type { VocabularyItem } from './types';
 import { fetchVocabulary } from './services/geminiService';
@@ -6,8 +5,11 @@ import Loader from './components/Loader';
 import Flashcard from './components/Flashcard';
 import Feedback from './components/Feedback';
 import Navigation from './components/Navigation';
+import Tabs, { Tab } from './components/Tabs';
+import Alphabet from './components/Alphabet';
 
 const App: React.FC = () => {
+    const [activeTab, setActiveTab] = useState<Tab>('vocabulary');
     const [vocabulary, setVocabulary] = useState<VocabularyItem[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [userInput, setUserInput] = useState('');
@@ -15,6 +17,7 @@ const App: React.FC = () => {
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
     const [isRevealed, setIsRevealed] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    const [isInputInvalid, setIsInputInvalid] = useState(false);
 
     const loadVocabulary = useCallback(async () => {
         setIsLoading(true);
@@ -43,6 +46,7 @@ const App: React.FC = () => {
         setFeedbackMessage('');
         setIsCorrect(null);
         setIsRevealed(false);
+        setIsInputInvalid(false);
     };
 
     const handleNext = () => {
@@ -80,47 +84,65 @@ const App: React.FC = () => {
 
     const handleCheckAnswer = (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (userInput.trim() === '') {
+            setIsInputInvalid(true);
+            setFeedbackMessage('');
+            setIsCorrect(null);
+            return;
+        }
+
+        setIsInputInvalid(false);
         setIsRevealed(false);
         const currentWord = vocabulary[currentIndex];
-        const correctAnswer = currentWord.translation.trim().toLowerCase();
+        
         const userAnswer = userInput.trim().toLowerCase();
+        const correctAnswer = currentWord.translation.trim().toLowerCase();
+        // Also check against alternative translations
+        const isAltCorrect = currentWord.alternativeTranslations
+            ?.map(alt => alt.trim().toLowerCase())
+            .includes(userAnswer) ?? false;
 
-        if (userAnswer === correctAnswer) {
+        if (userAnswer === correctAnswer || isAltCorrect) {
             setIsCorrect(true);
             setFeedbackMessage('إجابة صحيحة! أحسنت!');
         } else {
             setIsCorrect(false);
-            setFeedbackMessage('إجابة خاطئة، حاول مرة أخرى.');
+            setFeedbackMessage('إجابة غير صحيحة. لا بأس، استمر في المحاولة!');
         }
     };
 
-    if (isLoading) {
-        return <Loader />;
-    }
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setUserInput(e.target.value);
+        if (isInputInvalid) {
+            setIsInputInvalid(false);
+        }
+    };
 
-    if (vocabulary.length === 0) {
+    const renderVocabularyView = () => {
+        if (isLoading) {
+            return <Loader />;
+        }
+
+        if (vocabulary.length === 0) {
+            return (
+                <div className="flex items-center justify-center h-screen text-center text-xl text-red-500">
+                    <p>فشل تحميل المفردات. يرجى التحقق من اتصالك بالإنترنت ومفتاح API الخاص بك.</p>
+                </div>
+            );
+        }
+        
+        const currentWord = vocabulary[currentIndex];
+
         return (
-            <div className="flex items-center justify-center h-screen text-center text-xl text-red-500">
-                <p>فشل تحميل المفردات. يرجى التحقق من اتصالك بالإنترنت ومفتاح API الخاص بك.</p>
-            </div>
-        );
-    }
-    
-    const currentWord = vocabulary[currentIndex];
-
-    return (
-        <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 font-sans">
-            <header className="text-center mb-8">
-                <h1 className="text-4xl sm:text-5xl font-bold text-slate-800 dark:text-white">أتقن الإنجليزية</h1>
-                <p className="text-lg text-slate-600 dark:text-slate-400 mt-2">عزز مفرداتك بطريقة ممتعة</p>
-            </header>
-            
-            <main className="w-full max-w-md mx-auto">
+            <div className="w-full max-w-md mx-auto" id="vocabulary-panel" role="tabpanel" aria-labelledby="vocabulary-tab">
                 <Flashcard
                     word={currentWord.word}
                     userInput={userInput}
-                    onInputChange={(e) => setUserInput(e.target.value)}
+                    onInputChange={handleInputChange}
                     onSubmit={handleCheckAnswer}
+                    isInputInvalid={isInputInvalid}
+                    isCorrect={isCorrect}
                 />
                 
                 <Navigation
@@ -139,11 +161,27 @@ const App: React.FC = () => {
                     correctAnswer={currentWord.translation}
                     exampleSentence={currentWord.example}
                     arabicDefinition={currentWord.arabicDefinition}
+                    alternativeTranslations={currentWord.alternativeTranslations}
                 />
 
                 <footer className="text-center mt-8 text-slate-500 dark:text-slate-400">
                      {currentIndex + 1} / {vocabulary.length}
                 </footer>
+            </div>
+        );
+    }
+
+    return (
+        <div className="min-h-screen flex flex-col items-center p-4 sm:p-6 lg:p-8 font-sans">
+            <header className="text-center mb-8">
+                <h1 className="text-4xl sm:text-5xl font-bold text-slate-800 dark:text-white">أتقن الإنجليزية</h1>
+                <p className="text-lg text-slate-600 dark:text-slate-400 mt-2">عزز مفرداتك وأساسياتك بطريقة ممتعة</p>
+            </header>
+            
+            <Tabs activeTab={activeTab} onTabChange={setActiveTab} />
+            
+            <main className="w-full mt-8">
+               {activeTab === 'vocabulary' ? renderVocabularyView() : <Alphabet />}
             </main>
         </div>
     );
